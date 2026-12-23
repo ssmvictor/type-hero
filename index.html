@@ -976,6 +976,20 @@ body {
         <p>No <b>Modo Fácil / Sênior</b>, a velocidade é reduzida e a janela de acerto é bem ampla. O objetivo é desenvolver a <b>memória dos dedos</b> com calma e tranquilidade.</p>
       </div>
 
+      <div class="card-instrucao">
+        <h3>5. Trilha Sonora Rock 'n' Roll com 7 Músicas Originais</h3>
+        <p>Cada uma das 7 fases conta com um <b>rock empolgante sintetizado em tempo real</b> com guitarras distorcidas, baixo pesado e bateria vibrante para turbinar o ritmo da sua digitação:</p>
+        <div style="margin-top: 6px; font-size: 14px; line-height: 1.6; color: #cbd5e1;">
+          <div>• <b>Fase 1 (Mão Esquerda):</b> <i>Riff de Garagem</i> (Garage Rock / Pop Punk · Dó Maior)</div>
+          <div>• <b>Fase 2 (Mão Direita):</b> <i>Choque de Alta Tensão</i> (Hard Rock Clássico · Mi Maior)</div>
+          <div>• <b>Fase 3 (Fileira Central):</b> <i>Batalha das Cordas</i> (Funk Rock Explosivo · Ré Menor)</div>
+          <div>• <b>Fase 4 (Fileira Superior):</b> <i>Voo da Águia</i> (Heavy Metal Melódico · Lá Menor)</div>
+          <div>• <b>Fase 5 (Central + Superior):</b> <i>Estrada do Trovão</i> (Synth-Rock / Glam Rock 80s · Sol Maior)</div>
+          <div>• <b>Fase 6 (Fileira Inferior):</b> <i>Fúria Subterrânea</i> (Grunge / Stoner Rock Pesado · Mi Menor)</div>
+          <div>• <b>Fase 7 (Teclado Completo):</b> <i>Lenda do Rock: TypeHero</i> (Speed Rock Heroico · Dó Maior)</div>
+        </div>
+      </div>
+
       <button id="btn-voltar-como" class="btn btn-verde" style="width: 100%; margin-top: 14px;">Entendido, Voltar ao Menu!</button>
     </div>
   </section>
@@ -994,6 +1008,10 @@ body {
       <div class="hud-item hud-nivel">
         <span id="hud-nivel-nome">Nível</span>
         <div id="barra-prog"><div id="prog-fill"></div></div>
+      </div>
+      <div class="hud-item hud-musica">
+        <span class="hud-label">Música</span>
+        <span id="hud-musica-nome" class="hud-valor" style="font-size: 13px; font-weight: 800; color: #38bdf8; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">🎵 Carregando</span>
       </div>
       <div class="hud-botoes">
         <button id="btn-pausa" class="btn-mini" title="Pausar o treino">⏸️ Pausar</button>
@@ -1106,6 +1124,7 @@ body {
   <div id="tela-pausa" class="sobreposicao">
     <div class="painel">
       <h2>Treino Pausado</h2>
+      <p id="pausa-musica-txt" style="font-size: 15px; color: #38bdf8; margin: -6px 0 12px; font-weight: 700;">🎵 Trilha Sonora: ...</p>
       <p style="font-size: 16px; color: #cbd5e1; margin-bottom: 20px;">Respire fundo e continue quando estiver pronto!</p>
       <button id="btn-continuar" class="btn btn-verde op-pausa" style="width: 100%; margin: 8px 0;">▶️ Continuar Treino</button>
       <button id="btn-reiniciar" class="btn op-pausa" style="width: 100%; margin: 8px 0;">🔄 Reiniciar Fase</button>
@@ -1159,6 +1178,19 @@ body {
             <button id="opt-vel-muito-calmo" class="btn-opt">🐢 Muito Calmo</button>
             <button id="opt-vel-calmo" class="btn-opt">🚶 Tranquilo</button>
             <button id="opt-vel-normal" class="btn-opt">⚡ Normal</button>
+          </div>
+        </div>
+
+        <div class="opcao-linha">
+          <div class="opcao-texto">
+            <span class="opcao-titulo">Volume da Música</span>
+            <span class="opcao-desc">Ajuste o volume das 7 músicas exclusivas das fases</span>
+          </div>
+          <div class="seletor-grupo">
+            <button id="opt-mus-suave" class="btn-opt">🔈 Suave</button>
+            <button id="opt-mus-normal" class="btn-opt ativo">🔉 Normal</button>
+            <button id="opt-mus-alto" class="btn-opt">🔊 Alto</button>
+            <button id="opt-mus-mudo" class="btn-opt">🔇 Desligar</button>
           </div>
         </div>
 
@@ -1219,7 +1251,8 @@ let configAcess = {
   modoFacil: true,
   velocidade: 'muito_calmo', // 'muito_calmo', 'calmo', 'normal'
   semGameOver: true,
-  guiaVisual: true
+  guiaVisual: true,
+  volMusica: 'normal' // 'suave', 'normal', 'alto', 'mudo'
 };
 
 function carregarAcessibilidade() {
@@ -1310,26 +1343,1068 @@ try { mudo = localStorage.getItem('typehero_mute') === '1'; } catch (e) {}
 function setMudo(v) {
   mudo = v;
   try { localStorage.setItem('typehero_mute', v ? '1' : '0'); } catch (e) {}
+  if (master && AC) {
+    master.gain.setValueAtTime(v ? 0 : 0.85, AC.currentTime);
+  }
   atualizarBotoesMudo();
 }
 
-/* ==================== ÁUDIO (Suave e Agradável) ==================== */
-let AC = null, master = null, ruidoBuf = null;
+/* ==================== ÁUDIO & TRILHA SONORA ROCK 'N' ROLL (7 MÚSICAS ENÉRGICAS) ==================== */
+let AC = null, master = null, musicGain = null, sfxGain = null, compressor = null, ruidoBuf = null;
+let guitarBus = null, guitarDrive = null, guitarCab = null, guitarPresence = null;
+let bassBus = null, bassFilter = null;
+let drumBus = null;
+
+let curvaDriveCache = null;
+function getCurvaDrive() {
+  if (curvaDriveCache) return curvaDriveCache;
+  const n = 2048, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    // Saturação valvulada suave (Tube Overdrive)
+    c[i] = Math.tanh(2.6 * x);
+  }
+  curvaDriveCache = c;
+  return c;
+}
+
+function aplicarVolumeMusicaInterno() {
+  if (!musicGain || !AC) return;
+  const mapa = { suave: 0.16, normal: 0.32, alto: 0.48, mudo: 0 };
+  const v = mapa[configAcess.volMusica] !== undefined ? mapa[configAcess.volMusica] : 0.32;
+  musicGain.gain.setValueAtTime(v, AC.currentTime);
+}
+
 function audioInit() {
   if (TESTE) return;
   if (!AC) {
     try {
-      AC = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      AC = new AudioCtx();
+
+      // Compressor dinâmico master para mixagem potente e sem distorção indesejada
+      compressor = AC.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-15, AC.currentTime);
+      compressor.knee.setValueAtTime(10, AC.currentTime);
+      compressor.ratio.setValueAtTime(4.5, AC.currentTime);
+      compressor.attack.setValueAtTime(0.004, AC.currentTime);
+      compressor.release.setValueAtTime(0.10, AC.currentTime);
+      compressor.connect(AC.destination);
+
       master = AC.createGain();
-      master.gain.value = 0.45;
-      master.connect(AC.destination);
-      ruidoBuf = AC.createBuffer(1, AC.sampleRate * 0.1, AC.sampleRate);
+      master.gain.value = mudo ? 0 : 0.85;
+      master.connect(compressor);
+
+      musicGain = AC.createGain();
+      aplicarVolumeMusicaInterno();
+      musicGain.connect(master);
+
+      sfxGain = AC.createGain();
+      sfxGain.gain.value = 0.50;
+      sfxGain.connect(master);
+
+      // Barramento de Guitarra Elétrica: Drive Valvulado + EQ Presença + Gabinete 4x12
+      guitarBus = AC.createGain();
+      guitarBus.gain.value = 0.52;
+
+      guitarDrive = AC.createWaveShaper();
+      guitarDrive.curve = getCurvaDrive();
+      guitarDrive.oversample = '2x';
+
+      guitarPresence = AC.createBiquadFilter();
+      guitarPresence.type = 'peaking';
+      guitarPresence.frequency.setValueAtTime(2200, AC.currentTime);
+      guitarPresence.gain.setValueAtTime(3.5, AC.currentTime);
+      guitarPresence.Q.setValueAtTime(1.2, AC.currentTime);
+
+      guitarCab = AC.createBiquadFilter();
+      guitarCab.type = 'lowpass';
+      guitarCab.frequency.setValueAtTime(3500, AC.currentTime);
+      guitarCab.Q.setValueAtTime(1.1, AC.currentTime);
+
+      guitarBus.connect(guitarDrive);
+      guitarDrive.connect(guitarPresence);
+      guitarPresence.connect(guitarCab);
+      guitarCab.connect(musicGain);
+
+      // Barramento de Baixo Rock
+      bassBus = AC.createGain();
+      bassBus.gain.value = 0.72;
+      bassFilter = AC.createBiquadFilter();
+      bassFilter.type = 'lowpass';
+      bassFilter.frequency.setValueAtTime(750, AC.currentTime);
+      bassBus.connect(bassFilter);
+      bassFilter.connect(musicGain);
+
+      // Barramento de Bateria Rock
+      drumBus = AC.createGain();
+      drumBus.gain.value = 0.78;
+      drumBus.connect(musicGain);
+
+      // Buffer de ruído estéreo para caixas, chimbais e pratos crash
+      ruidoBuf = AC.createBuffer(1, AC.sampleRate * 1.0, AC.sampleRate);
       const d = ruidoBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { AC = null; }
   }
   if (AC && AC.state === 'suspended' && G.estado !== 'pause') AC.resume();
 }
+
+// Tabela de frequências das notas musicais (Hz)
+const NOTAS = {
+  'E1': 41.20, 'F1': 43.65, 'F#1': 46.25, 'G1': 49.00, 'Ab1': 51.91, 'A1': 55.00, 'Bb1': 58.27, 'B1': 61.74,
+  'C2': 65.41, 'C#2': 69.30, 'D2': 73.42, 'Eb2': 77.78, 'E2': 82.41, 'F2': 87.31, 'F#2': 92.50, 'G2': 98.00, 'Ab2': 103.83, 'A2': 110.00, 'Bb2': 116.54, 'B2': 123.47,
+  'C3': 130.81, 'C#3': 138.59, 'D3': 146.83, 'Eb3': 155.56, 'E3': 164.81, 'F3': 174.61, 'F#3': 185.00, 'G3': 196.00, 'Ab3': 207.65, 'A3': 220.00, 'Bb3': 233.08, 'B3': 246.94,
+  'C4': 261.63, 'C#4': 277.18, 'D4': 293.66, 'Eb4': 311.13, 'E4': 329.63, 'F4': 349.23, 'F#4': 369.99, 'G4': 392.00, 'Ab4': 415.30, 'A4': 440.00, 'Bb4': 466.16, 'B4': 493.88,
+  'C5': 523.25, 'C#5': 554.37, 'D5': 587.33, 'Eb5': 622.25, 'E5': 659.25, 'F5': 698.46, 'F#5': 739.99, 'G5': 783.99, 'Ab5': 830.61, 'A5': 880.00, 'Bb5': 932.33, 'B5': 987.77,
+  'C6': 1046.50, 'D6': 1174.66, 'E6': 1318.51
+};
+
+function nF(nome) {
+  if (!nome) return 0;
+  if (NOTAS[nome]) return NOTAS[nome];
+  const mapa = { 'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11 };
+  const m = String(nome).match(/^([A-Ga-g][#b]?)([0-8])$/);
+  if (!m) return 0;
+  const semitom = mapa[m[1].charAt(0).toUpperCase() + m[1].slice(1)];
+  if (semitom === undefined) return 0;
+  const oitava = parseInt(m[2], 10);
+  const freq = 440 * Math.pow(2, (12 + oitava * 12 + semitom - 69) / 12);
+  NOTAS[nome] = freq;
+  return freq;
+}
+function nFs(arr) {
+  if (!Array.isArray(arr)) return [];
+  return arr.map(nF).filter(f => f > 0);
+}
+
+/* ==================== 7 MÚSICAS DE ROCK DAS FASES ==================== */
+const MUSICAS_FASES = [
+  // FASE 1: "Riff de Garagem" (Mão Esquerda — A, S, D, F, G)
+  {
+    nome: 'Riff de Garagem',
+    sub: 'Garage Rock / Pop Punk · Dó Maior',
+    passos: 64,
+    guitarras: [
+      {p: 0,  notas: ['C3','G3','C4'], dur: 2, vol: 0.22, pm: false},
+      {p: 3,  notas: ['C3','G3','C4'], dur: 2, vol: 0.18, pm: true},
+      {p: 6,  notas: ['C3','G3','C4'], dur: 2, vol: 0.22, pm: false},
+      {p: 8,  notas: ['C3','G3','C4'], dur: 2, vol: 0.18, pm: true},
+      {p: 10, notas: ['C3','G3','C4'], dur: 2, vol: 0.22, pm: false},
+      {p: 12, notas: ['C3','G3','C4'], dur: 3, vol: 0.22, pm: false},
+
+      {p: 16, notas: ['G2','D3','G3'], dur: 2, vol: 0.22, pm: false},
+      {p: 19, notas: ['G2','D3','G3'], dur: 2, vol: 0.18, pm: true},
+      {p: 22, notas: ['G2','D3','G3'], dur: 2, vol: 0.22, pm: false},
+      {p: 24, notas: ['G2','D3','G3'], dur: 2, vol: 0.18, pm: true},
+      {p: 26, notas: ['G2','D3','G3'], dur: 2, vol: 0.22, pm: false},
+      {p: 28, notas: ['G2','D3','G3'], dur: 3, vol: 0.22, pm: false},
+
+      {p: 32, notas: ['A2','E3','A3'], dur: 2, vol: 0.22, pm: false},
+      {p: 35, notas: ['A2','E3','A3'], dur: 2, vol: 0.18, pm: true},
+      {p: 38, notas: ['A2','E3','A3'], dur: 2, vol: 0.22, pm: false},
+      {p: 40, notas: ['A2','E3','A3'], dur: 2, vol: 0.18, pm: true},
+      {p: 42, notas: ['A2','E3','A3'], dur: 2, vol: 0.22, pm: false},
+      {p: 44, notas: ['A2','E3','A3'], dur: 3, vol: 0.22, pm: false},
+
+      {p: 48, notas: ['F2','C3','F3'], dur: 2, vol: 0.22, pm: false},
+      {p: 51, notas: ['F2','C3','F3'], dur: 2, vol: 0.22, pm: false},
+      {p: 54, notas: ['F2','C3','F3'], dur: 2, vol: 0.22, pm: false},
+      {p: 56, notas: ['G2','D3','G3'], dur: 2, vol: 0.24, pm: false},
+      {p: 58, notas: ['G2','D3','G3'], dur: 2, vol: 0.24, pm: false},
+      {p: 60, notas: ['G2','D3','G3'], dur: 3, vol: 0.24, pm: false}
+    ],
+    baixo: [
+      {p: 0, nota: 'C2', dur: 2, vol: 0.32}, {p: 2, nota: 'C2', dur: 2, vol: 0.28},
+      {p: 4, nota: 'C2', dur: 2, vol: 0.30}, {p: 6, nota: 'C2', dur: 2, vol: 0.28},
+      {p: 8, nota: 'C2', dur: 2, vol: 0.32}, {p: 10, nota: 'C2', dur: 2, vol: 0.28},
+      {p: 12, nota: 'C2', dur: 2, vol: 0.30}, {p: 14, nota: 'C2', dur: 2, vol: 0.28},
+
+      {p: 16, nota: 'G1', dur: 2, vol: 0.32}, {p: 18, nota: 'G1', dur: 2, vol: 0.28},
+      {p: 20, nota: 'G1', dur: 2, vol: 0.30}, {p: 22, nota: 'G1', dur: 2, vol: 0.28},
+      {p: 24, nota: 'G1', dur: 2, vol: 0.32}, {p: 26, nota: 'G1', dur: 2, vol: 0.28},
+      {p: 28, nota: 'G1', dur: 2, vol: 0.30}, {p: 30, nota: 'G1', dur: 2, vol: 0.28},
+
+      {p: 32, nota: 'A1', dur: 2, vol: 0.32}, {p: 34, nota: 'A1', dur: 2, vol: 0.28},
+      {p: 36, nota: 'A1', dur: 2, vol: 0.30}, {p: 38, nota: 'A1', dur: 2, vol: 0.28},
+      {p: 40, nota: 'A1', dur: 2, vol: 0.32}, {p: 42, nota: 'A1', dur: 2, vol: 0.28},
+      {p: 44, nota: 'A1', dur: 2, vol: 0.30}, {p: 46, nota: 'A1', dur: 2, vol: 0.28},
+
+      {p: 48, nota: 'F1', dur: 2, vol: 0.32}, {p: 50, nota: 'F1', dur: 2, vol: 0.28},
+      {p: 52, nota: 'F1', dur: 2, vol: 0.30}, {p: 54, nota: 'F1', dur: 2, vol: 0.28},
+      {p: 56, nota: 'G1', dur: 2, vol: 0.32}, {p: 58, nota: 'G1', dur: 2, vol: 0.28},
+      {p: 60, nota: 'G1', dur: 2, vol: 0.32}, {p: 62, nota: 'G1', dur: 2, vol: 0.28}
+    ],
+    solo: [
+      {p: 0, nota: 'E4', dur: 2, vol: 0.25}, {p: 3, nota: 'G4', dur: 2, vol: 0.26},
+      {p: 6, nota: 'C5', dur: 3, vol: 0.28}, {p: 10, nota: 'B4', dur: 2, vol: 0.25}, {p: 12, nota: 'G4', dur: 3, vol: 0.25},
+      {p: 16, nota: 'D4', dur: 2, vol: 0.24}, {p: 19, nota: 'G4', dur: 2, vol: 0.26},
+      {p: 22, nota: 'B4', dur: 3, vol: 0.28}, {p: 26, nota: 'A4', dur: 2, vol: 0.25}, {p: 28, nota: 'G4', dur: 3, vol: 0.25},
+      {p: 32, nota: 'E4', dur: 2, vol: 0.25}, {p: 35, nota: 'A4', dur: 2, vol: 0.26},
+      {p: 38, nota: 'C5', dur: 3, vol: 0.28}, {p: 42, nota: 'E5', dur: 2, vol: 0.28}, {p: 44, nota: 'D5', dur: 3, vol: 0.26},
+      {p: 48, nota: 'C5', dur: 2, vol: 0.26}, {p: 51, nota: 'D5', dur: 2, vol: 0.26},
+      {p: 54, nota: 'E5', dur: 3, vol: 0.28}, {p: 58, nota: 'D5', dur: 2, vol: 0.26}, {p: 60, nota: 'C5', dur: 4, vol: 0.28}
+    ],
+    bateria: [
+      {p: 0, bumbo: 0.35, chimbal: 0.12, crash: 0.24}, {p: 2, chimbal: 0.10},
+      {p: 4, caixa: 0.28, chimbal: 0.12}, {p: 6, bumbo: 0.30, chimbal: 0.10},
+      {p: 8, bumbo: 0.32, chimbal: 0.12}, {p: 10, bumbo: 0.28, chimbal: 0.10},
+      {p: 12, caixa: 0.28, chimbal: 0.12}, {p: 14, chimbalAberto: 0.14},
+
+      {p: 16, bumbo: 0.35, chimbal: 0.12}, {p: 18, chimbal: 0.10},
+      {p: 20, caixa: 0.28, chimbal: 0.12}, {p: 22, bumbo: 0.30, chimbal: 0.10},
+      {p: 24, bumbo: 0.32, chimbal: 0.12}, {p: 26, bumbo: 0.28, chimbal: 0.10},
+      {p: 28, caixa: 0.28, chimbal: 0.12}, {p: 30, chimbalAberto: 0.14},
+
+      {p: 32, bumbo: 0.35, chimbal: 0.12, crash: 0.20}, {p: 34, chimbal: 0.10},
+      {p: 36, caixa: 0.28, chimbal: 0.12}, {p: 38, bumbo: 0.30, chimbal: 0.10},
+      {p: 40, bumbo: 0.32, chimbal: 0.12}, {p: 42, bumbo: 0.28, chimbal: 0.10},
+      {p: 44, caixa: 0.28, chimbal: 0.12}, {p: 46, chimbalAberto: 0.14},
+
+      {p: 48, bumbo: 0.35, chimbal: 0.12}, {p: 50, bumbo: 0.28, chimbal: 0.10},
+      {p: 52, caixa: 0.28, chimbal: 0.12}, {p: 54, bumbo: 0.30, chimbal: 0.10},
+      {p: 56, bumbo: 0.32, caixa: 0.20}, {p: 58, caixa: 0.24, chimbal: 0.10},
+      {p: 60, bumbo: 0.32, caixa: 0.28}, {p: 62, caixa: 0.28, chimbalAberto: 0.16}
+    ]
+  },
+
+  // FASE 2: "Choque de Alta Tensão" (Mão Direita — H, J, K, L, Ç)
+  {
+    nome: 'Choque de Alta Tensão',
+    sub: 'Hard Rock Clássico · Mi Maior',
+    passos: 64,
+    guitarras: [
+      {p: 0,  notas: ['E2','B2','E3'], dur: 5, vol: 0.26, pm: false},
+      {p: 6,  notas: ['E2','B2','E3'], dur: 2, vol: 0.24, pm: false},
+      {p: 8,  notas: ['E2','B2','E3'], dur: 2, vol: 0.24, pm: false},
+      {p: 12, notas: ['G2','D3','G3'], dur: 3, vol: 0.26, pm: false},
+
+      {p: 16, notas: ['A2','E3','A3'], dur: 2, vol: 0.26, pm: false},
+      {p: 18, notas: ['A2','E3','A3'], dur: 2, vol: 0.24, pm: false},
+      {p: 22, notas: ['D3','A3','D4'], dur: 2, vol: 0.26, pm: false},
+      {p: 24, notas: ['E2','B2','E3'], dur: 3, vol: 0.26, pm: false},
+      {p: 28, notas: ['E2','B2','E3'], dur: 3, vol: 0.24, pm: false},
+
+      {p: 32, notas: ['E2','B2','E3'], dur: 5, vol: 0.26, pm: false},
+      {p: 38, notas: ['E2','B2','E3'], dur: 2, vol: 0.24, pm: false},
+      {p: 40, notas: ['E2','B2','E3'], dur: 2, vol: 0.24, pm: false},
+      {p: 44, notas: ['G2','D3','G3'], dur: 3, vol: 0.26, pm: false},
+
+      {p: 48, notas: ['B2','F#3','B3'], dur: 2, vol: 0.26, pm: false},
+      {p: 50, notas: ['B2','F#3','B3'], dur: 2, vol: 0.24, pm: false},
+      {p: 54, notas: ['A2','E3','A3'],  dur: 3, vol: 0.26, pm: false},
+      {p: 58, notas: ['E2','B2','E3'],  dur: 2, vol: 0.26, pm: false},
+      {p: 60, notas: ['E2','B2','E3'],  dur: 3, vol: 0.26, pm: false}
+    ],
+    baixo: [
+      {p: 0,  nota: 'E2', dur: 4, vol: 0.34},
+      {p: 6,  nota: 'E2', dur: 2, vol: 0.28},
+      {p: 8,  nota: 'E2', dur: 2, vol: 0.30},
+      {p: 12, nota: 'G2', dur: 3, vol: 0.32},
+      {p: 16, nota: 'A1', dur: 2, vol: 0.34},
+      {p: 18, nota: 'A1', dur: 2, vol: 0.30},
+      {p: 22, nota: 'D2', dur: 2, vol: 0.34},
+      {p: 24, nota: 'E2', dur: 3, vol: 0.34},
+      {p: 28, nota: 'E2', dur: 3, vol: 0.30},
+
+      {p: 32, nota: 'E2', dur: 4, vol: 0.34},
+      {p: 38, nota: 'E2', dur: 2, vol: 0.28},
+      {p: 40, nota: 'E2', dur: 2, vol: 0.30},
+      {p: 44, nota: 'G2', dur: 3, vol: 0.32},
+      {p: 48, nota: 'B1', dur: 2, vol: 0.34},
+      {p: 50, nota: 'B1', dur: 2, vol: 0.30},
+      {p: 54, nota: 'A1', dur: 3, vol: 0.34},
+      {p: 58, nota: 'E2', dur: 2, vol: 0.32},
+      {p: 60, nota: 'E2', dur: 3, vol: 0.34}
+    ],
+    solo: [
+      {p: 0,  nota: 'E4',  dur: 3, vol: 0.26},
+      {p: 4,  nota: 'G4',  dur: 2, vol: 0.27, bendPara: 'Ab4'},
+      {p: 6,  nota: 'B4',  dur: 2, vol: 0.28},
+      {p: 8,  nota: 'E5',  dur: 3, vol: 0.30},
+      {p: 12, nota: 'D5',  dur: 3, vol: 0.28},
+      {p: 16, nota: 'C#5', dur: 2, vol: 0.27},
+      {p: 18, nota: 'A4',  dur: 2, vol: 0.26},
+      {p: 22, nota: 'D5',  dur: 2, vol: 0.28},
+      {p: 24, nota: 'B4',  dur: 4, vol: 0.28},
+
+      {p: 32, nota: 'E4',  dur: 3, vol: 0.26},
+      {p: 36, nota: 'G4',  dur: 2, vol: 0.27, bendPara: 'Ab4'},
+      {p: 38, nota: 'B4',  dur: 2, vol: 0.28},
+      {p: 40, nota: 'E5',  dur: 3, vol: 0.30},
+      {p: 44, nota: 'G5',  dur: 3, vol: 0.30},
+      {p: 48, nota: 'F#5', dur: 2, vol: 0.28},
+      {p: 51, nota: 'D5',  dur: 2, vol: 0.27},
+      {p: 54, nota: 'B4',  dur: 3, vol: 0.28},
+      {p: 58, nota: 'D5',  dur: 2, vol: 0.27},
+      {p: 60, nota: 'E5',  dur: 4, vol: 0.30}
+    ],
+    bateria: [
+      {p: 0, bumbo: 0.38, chimbal: 0.12, crash: 0.26}, {p: 2, chimbal: 0.10},
+      {p: 4, caixa: 0.32, chimbal: 0.12}, {p: 6, bumbo: 0.32, chimbal: 0.10},
+      {p: 8, bumbo: 0.35, chimbal: 0.12}, {p: 10, chimbal: 0.10},
+      {p: 12, caixa: 0.32, chimbal: 0.12}, {p: 14, chimbalAberto: 0.15},
+
+      {p: 16, bumbo: 0.36, chimbal: 0.12}, {p: 18, bumbo: 0.30, chimbal: 0.10},
+      {p: 20, caixa: 0.32, chimbal: 0.12}, {p: 22, bumbo: 0.34, chimbal: 0.10},
+      {p: 24, bumbo: 0.36, chimbal: 0.12}, {p: 26, chimbal: 0.10},
+      {p: 28, caixa: 0.32, chimbal: 0.12}, {p: 30, chimbalAberto: 0.15},
+
+      {p: 32, bumbo: 0.38, chimbal: 0.12, crash: 0.24}, {p: 34, chimbal: 0.10},
+      {p: 36, caixa: 0.32, chimbal: 0.12}, {p: 38, bumbo: 0.32, chimbal: 0.10},
+      {p: 40, bumbo: 0.35, chimbal: 0.12}, {p: 42, chimbal: 0.10},
+      {p: 44, caixa: 0.32, chimbal: 0.12}, {p: 46, chimbalAberto: 0.15},
+
+      {p: 48, bumbo: 0.36, chimbal: 0.12}, {p: 50, bumbo: 0.30, chimbal: 0.10},
+      {p: 52, caixa: 0.32, chimbal: 0.12}, {p: 54, bumbo: 0.34, chimbal: 0.10},
+      {p: 56, bumbo: 0.34, caixa: 0.24}, {p: 58, caixa: 0.28, chimbal: 0.10},
+      {p: 60, bumbo: 0.36, caixa: 0.32}, {p: 62, caixa: 0.32, crash: 0.22}
+    ]
+  },
+
+  // FASE 3: "Batalha das Cordas" (Fileira Central — ASDFG + HJKLÇ)
+  {
+    nome: 'Batalha das Cordas',
+    sub: 'Funk Rock Explosivo · Ré Menor',
+    passos: 64,
+    guitarras: [
+      {p: 0,  notas: ['D3','A3','D4'], dur: 2, vol: 0.24, pm: false},
+      {p: 3,  notas: ['D3','A3','D4'], dur: 2, vol: 0.20, pm: true},
+      {p: 6,  notas: ['D3','A3','D4'], dur: 2, vol: 0.24, pm: false},
+      {p: 10, notas: ['D3','A3','D4'], dur: 2, vol: 0.24, pm: false},
+      {p: 12, notas: ['F3','C4','F4'], dur: 3, vol: 0.25, pm: false},
+
+      {p: 16, notas: ['G2','D3','G3'], dur: 2, vol: 0.24, pm: false},
+      {p: 19, notas: ['G2','D3','G3'], dur: 2, vol: 0.20, pm: true},
+      {p: 22, notas: ['G2','D3','G3'], dur: 2, vol: 0.24, pm: false},
+      {p: 26, notas: ['G2','D3','G3'], dur: 2, vol: 0.24, pm: false},
+      {p: 28, notas: ['A2','E3','A3'], dur: 3, vol: 0.25, pm: false},
+
+      {p: 32, notas: ['Bb2','F3','Bb3'], dur: 2, vol: 0.24, pm: false},
+      {p: 35, notas: ['Bb2','F3','Bb3'], dur: 2, vol: 0.20, pm: true},
+      {p: 38, notas: ['Bb2','F3','Bb3'], dur: 2, vol: 0.24, pm: false},
+      {p: 42, notas: ['Bb2','F3','Bb3'], dur: 2, vol: 0.24, pm: false},
+      {p: 44, notas: ['C3','G3','C4'],   dur: 3, vol: 0.25, pm: false},
+
+      {p: 48, notas: ['C3','G3','C4'], dur: 2, vol: 0.24, pm: false},
+      {p: 51, notas: ['C3','G3','C4'], dur: 2, vol: 0.20, pm: true},
+      {p: 54, notas: ['D3','A3','D4'], dur: 2, vol: 0.26, pm: false},
+      {p: 58, notas: ['C3','G3','C4'], dur: 2, vol: 0.24, pm: false},
+      {p: 60, notas: ['D3','A3','D4'], dur: 3, vol: 0.26, pm: false}
+    ],
+    baixo: [
+      {p: 0,  nota: 'D2', dur: 2, vol: 0.35, slap: true},
+      {p: 3,  nota: 'D2', dur: 1, vol: 0.28},
+      {p: 6,  nota: 'F2', dur: 2, vol: 0.32, slap: true},
+      {p: 8,  nota: 'G2', dur: 2, vol: 0.32, slap: true},
+      {p: 10, nota: 'A2', dur: 2, vol: 0.34, slap: true},
+      {p: 12, nota: 'C3', dur: 2, vol: 0.32},
+      {p: 14, nota: 'D3', dur: 2, vol: 0.34, slap: true},
+
+      {p: 16, nota: 'G1', dur: 2, vol: 0.35, slap: true},
+      {p: 19, nota: 'G2', dur: 2, vol: 0.30},
+      {p: 22, nota: 'Bb2', dur: 2, vol: 0.32, slap: true},
+      {p: 26, nota: 'D3',  dur: 2, vol: 0.32},
+      {p: 28, nota: 'F3',  dur: 3, vol: 0.34, slap: true},
+
+      {p: 32, nota: 'Bb1', dur: 2, vol: 0.35, slap: true},
+      {p: 35, nota: 'Bb2', dur: 2, vol: 0.30},
+      {p: 38, nota: 'D3',  dur: 2, vol: 0.32, slap: true},
+      {p: 42, nota: 'F3',  dur: 2, vol: 0.32},
+      {p: 44, nota: 'A3',  dur: 3, vol: 0.34, slap: true},
+
+      {p: 48, nota: 'C2', dur: 2, vol: 0.35, slap: true},
+      {p: 51, nota: 'C3', dur: 2, vol: 0.30},
+      {p: 54, nota: 'E3', dur: 2, vol: 0.32, slap: true},
+      {p: 58, nota: 'G3', dur: 2, vol: 0.32},
+      {p: 60, nota: 'A3', dur: 3, vol: 0.35, slap: true}
+    ],
+    solo: [
+      {p: 0,  nota: 'D4', dur: 2, vol: 0.26},
+      {p: 2,  nota: 'F4', dur: 2, vol: 0.26},
+      {p: 4,  nota: 'G4', dur: 2, vol: 0.26},
+      {p: 6,  nota: 'A4', dur: 2, vol: 0.28},
+      {p: 8,  nota: 'C5', dur: 3, vol: 0.28},
+      {p: 12, nota: 'D5', dur: 3, vol: 0.30},
+
+      {p: 16, nota: 'F5', dur: 2, vol: 0.28},
+      {p: 19, nota: 'D5', dur: 2, vol: 0.26},
+      {p: 22, nota: 'C5', dur: 2, vol: 0.26},
+      {p: 24, nota: 'A4', dur: 4, vol: 0.28},
+
+      {p: 32, nota: 'D5', dur: 2, vol: 0.28},
+      {p: 35, nota: 'F5', dur: 2, vol: 0.28},
+      {p: 38, nota: 'G5', dur: 3, vol: 0.30},
+      {p: 42, nota: 'F5', dur: 2, vol: 0.28},
+      {p: 44, nota: 'D5', dur: 3, vol: 0.28},
+
+      {p: 48, nota: 'C5', dur: 2, vol: 0.26},
+      {p: 51, nota: 'A4', dur: 2, vol: 0.26},
+      {p: 54, nota: 'G4', dur: 2, vol: 0.26},
+      {p: 56, nota: 'F4', dur: 2, vol: 0.26},
+      {p: 58, nota: 'D4', dur: 5, vol: 0.30}
+    ],
+    bateria: [
+      {p: 0, bumbo: 0.36, chimbal: 0.12, crash: 0.25}, {p: 2, chimbal: 0.10},
+      {p: 4, caixa: 0.30, chimbal: 0.12}, {p: 6, bumbo: 0.30, chimbal: 0.10},
+      {p: 8, chimbal: 0.10}, {p: 10, bumbo: 0.32, chimbal: 0.12},
+      {p: 12, caixa: 0.30, chimbal: 0.12}, {p: 14, chimbalAberto: 0.15},
+
+      {p: 16, bumbo: 0.36, chimbal: 0.12}, {p: 18, chimbal: 0.10},
+      {p: 20, caixa: 0.30, chimbal: 0.12}, {p: 22, bumbo: 0.30, chimbal: 0.10},
+      {p: 24, bumbo: 0.32, chimbal: 0.12}, {p: 26, bumbo: 0.28, chimbal: 0.10},
+      {p: 28, caixa: 0.30, chimbal: 0.12}, {p: 30, chimbalAberto: 0.15},
+
+      {p: 32, bumbo: 0.36, chimbal: 0.12, crash: 0.22}, {p: 34, chimbal: 0.10},
+      {p: 36, caixa: 0.30, chimbal: 0.12}, {p: 38, bumbo: 0.30, chimbal: 0.10},
+      {p: 40, chimbal: 0.10}, {p: 42, bumbo: 0.32, chimbal: 0.12},
+      {p: 44, caixa: 0.30, chimbal: 0.12}, {p: 46, chimbalAberto: 0.15},
+
+      {p: 48, bumbo: 0.36, chimbal: 0.12}, {p: 50, bumbo: 0.28, chimbal: 0.10},
+      {p: 52, caixa: 0.30, chimbal: 0.12}, {p: 54, bumbo: 0.32, chimbal: 0.10},
+      {p: 56, bumbo: 0.32, caixa: 0.24}, {p: 58, caixa: 0.28, chimbal: 0.10},
+      {p: 60, bumbo: 0.36, caixa: 0.32}, {p: 62, caixa: 0.32, chimbalAberto: 0.16}
+    ]
+  },
+
+  // FASE 4: "Voo da Águia" (Fileira Superior — QWERTYUIOP)
+  {
+    nome: 'Voo da Águia',
+    sub: 'Heavy Metal Melódico · Lá Menor',
+    passos: 64,
+    guitarras: [
+      {p: 0,  notas: ['A2','E3','A3'], dur: 3, vol: 0.26, pm: false},
+      {p: 4,  notas: ['A2','E3','A3'], dur: 2, vol: 0.22, pm: true},
+      {p: 6,  notas: ['A2','E3','A3'], dur: 2, vol: 0.22, pm: true},
+      {p: 8,  notas: ['A2','E3','A3'], dur: 3, vol: 0.26, pm: false},
+      {p: 12, notas: ['A2','E3','A3'], dur: 3, vol: 0.26, pm: false},
+
+      {p: 16, notas: ['F2','C3','F3'], dur: 3, vol: 0.26, pm: false},
+      {p: 20, notas: ['F2','C3','F3'], dur: 2, vol: 0.22, pm: true},
+      {p: 22, notas: ['F2','C3','F3'], dur: 2, vol: 0.22, pm: true},
+      {p: 24, notas: ['F2','C3','F3'], dur: 3, vol: 0.26, pm: false},
+      {p: 28, notas: ['F2','C3','F3'], dur: 3, vol: 0.26, pm: false},
+
+      {p: 32, notas: ['G2','D3','G3'], dur: 3, vol: 0.26, pm: false},
+      {p: 36, notas: ['G2','D3','G3'], dur: 2, vol: 0.22, pm: true},
+      {p: 38, notas: ['G2','D3','G3'], dur: 2, vol: 0.22, pm: true},
+      {p: 40, notas: ['G2','D3','G3'], dur: 3, vol: 0.26, pm: false},
+      {p: 44, notas: ['G2','D3','G3'], dur: 3, vol: 0.26, pm: false},
+
+      {p: 48, notas: ['E2','B2','E3'], dur: 3, vol: 0.26, pm: false},
+      {p: 52, notas: ['E2','B2','E3'], dur: 2, vol: 0.22, pm: true},
+      {p: 54, notas: ['E2','B2','E3'], dur: 2, vol: 0.22, pm: true},
+      {p: 56, notas: ['E2','B2','E3'], dur: 3, vol: 0.26, pm: false},
+      {p: 60, notas: ['G2','D3','G3'], dur: 3, vol: 0.28, pm: false}
+    ],
+    baixo: [
+      {p: 0,  nota: 'A1', dur: 2, vol: 0.34}, {p: 2,  nota: 'A1', dur: 1, vol: 0.28}, {p: 3,  nota: 'A1', dur: 1, vol: 0.28},
+      {p: 4,  nota: 'A1', dur: 2, vol: 0.32}, {p: 6,  nota: 'A1', dur: 1, vol: 0.28}, {p: 7,  nota: 'A1', dur: 1, vol: 0.28},
+      {p: 8,  nota: 'A1', dur: 2, vol: 0.34}, {p: 10, nota: 'A1', dur: 1, vol: 0.28}, {p: 11, nota: 'A1', dur: 1, vol: 0.28},
+      {p: 12, nota: 'A1', dur: 2, vol: 0.32}, {p: 14, nota: 'A1', dur: 1, vol: 0.28}, {p: 15, nota: 'A1', dur: 1, vol: 0.28},
+
+      {p: 16, nota: 'F1', dur: 2, vol: 0.34}, {p: 18, nota: 'F1', dur: 1, vol: 0.28}, {p: 19, nota: 'F1', dur: 1, vol: 0.28},
+      {p: 20, nota: 'F1', dur: 2, vol: 0.32}, {p: 22, nota: 'F1', dur: 1, vol: 0.28}, {p: 23, nota: 'F1', dur: 1, vol: 0.28},
+      {p: 24, nota: 'F1', dur: 2, vol: 0.34}, {p: 26, nota: 'F1', dur: 1, vol: 0.28}, {p: 27, nota: 'F1', dur: 1, vol: 0.28},
+      {p: 28, nota: 'F1', dur: 2, vol: 0.32}, {p: 30, nota: 'F1', dur: 1, vol: 0.28}, {p: 31, nota: 'F1', dur: 1, vol: 0.28},
+
+      {p: 32, nota: 'G1', dur: 2, vol: 0.34}, {p: 34, nota: 'G1', dur: 1, vol: 0.28}, {p: 35, nota: 'G1', dur: 1, vol: 0.28},
+      {p: 36, nota: 'G1', dur: 2, vol: 0.32}, {p: 38, nota: 'G1', dur: 1, vol: 0.28}, {p: 39, nota: 'G1', dur: 1, vol: 0.28},
+      {p: 40, nota: 'G1', dur: 2, vol: 0.34}, {p: 42, nota: 'G1', dur: 1, vol: 0.28}, {p: 43, nota: 'G1', dur: 1, vol: 0.28},
+      {p: 44, nota: 'G1', dur: 2, vol: 0.32}, {p: 46, nota: 'G1', dur: 1, vol: 0.28}, {p: 47, nota: 'G1', dur: 1, vol: 0.28},
+
+      {p: 48, nota: 'E1', dur: 2, vol: 0.34}, {p: 50, nota: 'E1', dur: 1, vol: 0.28}, {p: 51, nota: 'E1', dur: 1, vol: 0.28},
+      {p: 52, nota: 'E1', dur: 2, vol: 0.32}, {p: 54, nota: 'E1', dur: 1, vol: 0.28}, {p: 55, nota: 'E1', dur: 1, vol: 0.28},
+      {p: 56, nota: 'E1', dur: 2, vol: 0.34}, {p: 58, nota: 'E1', dur: 1, vol: 0.28}, {p: 59, nota: 'E1', dur: 1, vol: 0.28},
+      {p: 60, nota: 'G1', dur: 2, vol: 0.34}, {p: 62, nota: 'G1', dur: 2, vol: 0.30}
+    ],
+    solo: [
+      {p: 0,  nota: 'C5', dur: 2, vol: 0.27},
+      {p: 3,  nota: 'E5', dur: 2, vol: 0.28},
+      {p: 6,  nota: 'A5', dur: 3, vol: 0.30},
+      {p: 10, nota: 'B5', dur: 2, vol: 0.28},
+      {p: 12, nota: 'C6', dur: 3, vol: 0.30},
+
+      {p: 16, nota: 'A5', dur: 2, vol: 0.28},
+      {p: 19, nota: 'F5', dur: 2, vol: 0.26},
+      {p: 22, nota: 'C5', dur: 3, vol: 0.26},
+      {p: 26, nota: 'D5', dur: 2, vol: 0.26},
+      {p: 28, nota: 'F5', dur: 3, vol: 0.28},
+
+      {p: 32, nota: 'B5', dur: 2, vol: 0.30},
+      {p: 35, nota: 'G5', dur: 2, vol: 0.28},
+      {p: 38, nota: 'D5', dur: 3, vol: 0.26},
+      {p: 42, nota: 'E5', dur: 2, vol: 0.26},
+      {p: 44, nota: 'G5', dur: 3, vol: 0.28},
+
+      {p: 48, nota: 'E5', dur: 2, vol: 0.28},
+      {p: 51, nota: 'B4', dur: 2, vol: 0.26},
+      {p: 54, nota: 'G4', dur: 3, vol: 0.26},
+      {p: 58, nota: 'B4', dur: 2, vol: 0.26},
+      {p: 60, nota: 'A4', dur: 4, vol: 0.30}
+    ],
+    bateria: [
+      {p: 0, bumbo: 0.38, chimbal: 0.12, crash: 0.26}, {p: 2, bumbo: 0.28, chimbal: 0.10},
+      {p: 4, caixa: 0.32, chimbal: 0.12}, {p: 6, bumbo: 0.30, chimbal: 0.10},
+      {p: 8, bumbo: 0.34, chimbal: 0.12}, {p: 10, bumbo: 0.28, chimbal: 0.10},
+      {p: 12, caixa: 0.32, chimbal: 0.12}, {p: 14, bumbo: 0.30, chimbalAberto: 0.15},
+
+      {p: 16, bumbo: 0.38, chimbal: 0.12}, {p: 18, bumbo: 0.28, chimbal: 0.10},
+      {p: 20, caixa: 0.32, chimbal: 0.12}, {p: 22, bumbo: 0.30, chimbal: 0.10},
+      {p: 24, bumbo: 0.34, chimbal: 0.12}, {p: 26, bumbo: 0.28, chimbal: 0.10},
+      {p: 28, caixa: 0.32, chimbal: 0.12}, {p: 30, bumbo: 0.30, chimbalAberto: 0.15},
+
+      {p: 32, bumbo: 0.38, chimbal: 0.12, crash: 0.24}, {p: 34, bumbo: 0.28, chimbal: 0.10},
+      {p: 36, caixa: 0.32, chimbal: 0.12}, {p: 38, bumbo: 0.30, chimbal: 0.10},
+      {p: 40, bumbo: 0.34, chimbal: 0.12}, {p: 42, bumbo: 0.28, chimbal: 0.10},
+      {p: 44, caixa: 0.32, chimbal: 0.12}, {p: 46, bumbo: 0.30, chimbalAberto: 0.15},
+
+      {p: 48, bumbo: 0.38, chimbal: 0.12}, {p: 50, bumbo: 0.28, chimbal: 0.10},
+      {p: 52, caixa: 0.32, chimbal: 0.12}, {p: 54, bumbo: 0.30, chimbal: 0.10},
+      {p: 56, bumbo: 0.34, caixa: 0.24}, {p: 58, caixa: 0.28, chimbal: 0.10},
+      {p: 60, bumbo: 0.38, caixa: 0.34}, {p: 62, caixa: 0.34, crash: 0.25}
+    ]
+  },
+
+  // FASE 5: "Estrada do Trovão" (Central + Superior — 20 Teclas)
+  {
+    nome: 'Estrada do Trovão',
+    sub: 'Synth-Rock / Glam Rock 80s · Sol Maior',
+    passos: 64,
+    guitarras: [
+      {p: 0,  notas: ['G2','D3','G3'], dur: 2, vol: 0.25, pm: false},
+      {p: 2,  notas: ['G2','D3','G3'], dur: 2, vol: 0.20, pm: true},
+      {p: 4,  notas: ['G2','D3','G3'], dur: 2, vol: 0.25, pm: false},
+      {p: 6,  notas: ['G2','D3','G3'], dur: 2, vol: 0.20, pm: true},
+      {p: 8,  notas: ['G2','D3','G3'], dur: 2, vol: 0.25, pm: false},
+      {p: 10, notas: ['G2','D3','G3'], dur: 2, vol: 0.20, pm: true},
+      {p: 12, notas: ['G2','D3','G3'], dur: 3, vol: 0.25, pm: false},
+
+      {p: 16, notas: ['D3','A3','D4'], dur: 2, vol: 0.25, pm: false},
+      {p: 18, notas: ['D3','A3','D4'], dur: 2, vol: 0.20, pm: true},
+      {p: 20, notas: ['D3','A3','D4'], dur: 2, vol: 0.25, pm: false},
+      {p: 22, notas: ['D3','A3','D4'], dur: 2, vol: 0.20, pm: true},
+      {p: 24, notas: ['D3','A3','D4'], dur: 2, vol: 0.25, pm: false},
+      {p: 26, notas: ['D3','A3','D4'], dur: 2, vol: 0.20, pm: true},
+      {p: 28, notas: ['D3','A3','D4'], dur: 3, vol: 0.25, pm: false},
+
+      {p: 32, notas: ['E2','B2','E3'], dur: 2, vol: 0.25, pm: false},
+      {p: 34, notas: ['E2','B2','E3'], dur: 2, vol: 0.20, pm: true},
+      {p: 36, notas: ['E2','B2','E3'], dur: 2, vol: 0.25, pm: false},
+      {p: 38, notas: ['E2','B2','E3'], dur: 2, vol: 0.20, pm: true},
+      {p: 40, notas: ['E2','B2','E3'], dur: 2, vol: 0.25, pm: false},
+      {p: 42, notas: ['E2','B2','E3'], dur: 2, vol: 0.20, pm: true},
+      {p: 44, notas: ['E2','B2','E3'], dur: 3, vol: 0.25, pm: false},
+
+      {p: 48, notas: ['C3','G3','C4'], dur: 2, vol: 0.25, pm: false},
+      {p: 50, notas: ['C3','G3','C4'], dur: 2, vol: 0.20, pm: true},
+      {p: 52, notas: ['C3','G3','C4'], dur: 2, vol: 0.25, pm: false},
+      {p: 54, notas: ['C3','G3','C4'], dur: 2, vol: 0.20, pm: true},
+      {p: 56, notas: ['D3','A3','D4'], dur: 2, vol: 0.26, pm: false},
+      {p: 58, notas: ['D3','A3','D4'], dur: 2, vol: 0.26, pm: false},
+      {p: 60, notas: ['D3','A3','D4'], dur: 3, vol: 0.28, pm: false}
+    ],
+    baixo: [
+      {p: 0,  nota: 'G1', dur: 2, vol: 0.32}, {p: 2,  nota: 'G2', dur: 2, vol: 0.28},
+      {p: 4,  nota: 'G1', dur: 2, vol: 0.32}, {p: 6,  nota: 'G2', dur: 2, vol: 0.28},
+      {p: 8,  nota: 'G1', dur: 2, vol: 0.32}, {p: 10, nota: 'G2', dur: 2, vol: 0.28},
+      {p: 12, nota: 'G1', dur: 2, vol: 0.32}, {p: 14, nota: 'G2', dur: 2, vol: 0.28},
+
+      {p: 16, nota: 'D2', dur: 2, vol: 0.32}, {p: 18, nota: 'D3', dur: 2, vol: 0.28},
+      {p: 20, nota: 'D2', dur: 2, vol: 0.32}, {p: 22, nota: 'D3', dur: 2, vol: 0.28},
+      {p: 24, nota: 'D2', dur: 2, vol: 0.32}, {p: 26, nota: 'D3', dur: 2, vol: 0.28},
+      {p: 28, nota: 'D2', dur: 2, vol: 0.32}, {p: 30, nota: 'D3', dur: 2, vol: 0.28},
+
+      {p: 32, nota: 'E2', dur: 2, vol: 0.32}, {p: 34, nota: 'E3', dur: 2, vol: 0.28},
+      {p: 36, nota: 'E2', dur: 2, vol: 0.32}, {p: 38, nota: 'E3', dur: 2, vol: 0.28},
+      {p: 40, nota: 'E2', dur: 2, vol: 0.32}, {p: 42, nota: 'E3', dur: 2, vol: 0.28},
+      {p: 44, nota: 'E2', dur: 2, vol: 0.32}, {p: 46, nota: 'E3', dur: 2, vol: 0.28},
+
+      {p: 48, nota: 'C2', dur: 2, vol: 0.32}, {p: 50, nota: 'C3', dur: 2, vol: 0.28},
+      {p: 52, nota: 'C2', dur: 2, vol: 0.32}, {p: 54, nota: 'C3', dur: 2, vol: 0.28},
+      {p: 56, nota: 'D2', dur: 2, vol: 0.34}, {p: 58, nota: 'D3', dur: 2, vol: 0.30},
+      {p: 60, nota: 'D2', dur: 2, vol: 0.34}, {p: 62, nota: 'D3', dur: 2, vol: 0.30}
+    ],
+    solo: [
+      {p: 0,  nota: 'G4',  dur: 2, vol: 0.26},
+      {p: 3,  nota: 'B4',  dur: 2, vol: 0.27},
+      {p: 6,  nota: 'D5',  dur: 3, vol: 0.28},
+      {p: 10, nota: 'G5',  dur: 2, vol: 0.30},
+      {p: 12, nota: 'F#5', dur: 3, vol: 0.28},
+
+      {p: 16, nota: 'D5',  dur: 2, vol: 0.27},
+      {p: 19, nota: 'F#5', dur: 2, vol: 0.28},
+      {p: 22, nota: 'A5',  dur: 3, vol: 0.30},
+      {p: 26, nota: 'G5',  dur: 2, vol: 0.28},
+      {p: 28, nota: 'F#5', dur: 3, vol: 0.28},
+
+      {p: 32, nota: 'E5',  dur: 2, vol: 0.28},
+      {p: 35, nota: 'G5',  dur: 2, vol: 0.30},
+      {p: 38, nota: 'B5',  dur: 3, vol: 0.32},
+      {p: 42, nota: 'A5',  dur: 2, vol: 0.28},
+      {p: 44, nota: 'G5',  dur: 3, vol: 0.28},
+
+      {p: 48, nota: 'E5',  dur: 2, vol: 0.28},
+      {p: 51, nota: 'G5',  dur: 2, vol: 0.28},
+      {p: 54, nota: 'A5',  dur: 3, vol: 0.30},
+      {p: 58, nota: 'B5',  dur: 2, vol: 0.30},
+      {p: 60, nota: 'G5',  dur: 4, vol: 0.32}
+    ],
+    bateria: [
+      {p: 0, bumbo: 0.36, chimbal: 0.12, crash: 0.26}, {p: 2, chimbal: 0.10},
+      {p: 4, caixa: 0.34, chimbal: 0.12}, {p: 6, chimbal: 0.10},
+      {p: 8, bumbo: 0.34, chimbal: 0.12}, {p: 10, bumbo: 0.28, chimbal: 0.10},
+      {p: 12, caixa: 0.34, chimbal: 0.12}, {p: 14, chimbalAberto: 0.15},
+
+      {p: 16, bumbo: 0.36, chimbal: 0.12}, {p: 18, chimbal: 0.10},
+      {p: 20, caixa: 0.34, chimbal: 0.12}, {p: 22, chimbal: 0.10},
+      {p: 24, bumbo: 0.34, chimbal: 0.12}, {p: 26, bumbo: 0.28, chimbal: 0.10},
+      {p: 28, caixa: 0.34, chimbal: 0.12}, {p: 30, chimbalAberto: 0.15},
+
+      {p: 32, bumbo: 0.36, chimbal: 0.12, crash: 0.24}, {p: 34, chimbal: 0.10},
+      {p: 36, caixa: 0.34, chimbal: 0.12}, {p: 38, chimbal: 0.10},
+      {p: 40, bumbo: 0.34, chimbal: 0.12}, {p: 42, bumbo: 0.28, chimbal: 0.10},
+      {p: 44, caixa: 0.34, chimbal: 0.12}, {p: 46, chimbalAberto: 0.15},
+
+      {p: 48, bumbo: 0.36, chimbal: 0.12}, {p: 50, bumbo: 0.30, chimbal: 0.10},
+      {p: 52, caixa: 0.34, chimbal: 0.12}, {p: 54, bumbo: 0.32, chimbal: 0.10},
+      {p: 56, bumbo: 0.34, caixa: 0.24}, {p: 58, caixa: 0.28, chimbal: 0.10},
+      {p: 60, bumbo: 0.36, caixa: 0.34}, {p: 62, caixa: 0.34, crash: 0.25}
+    ]
+  },
+
+  // FASE 6: "Fúria Subterrânea" (Fileira Inferior — Z X C V B N M , . ;)
+  {
+    nome: 'Fúria Subterrânea',
+    sub: 'Grunge / Stoner Rock Pesado · Mi Menor',
+    passos: 64,
+    guitarras: [
+      {p: 0,  notas: ['E2','B2','E3'],  dur: 4, vol: 0.28, pm: false},
+      {p: 4,  notas: ['E2','B2','E3'],  dur: 2, vol: 0.22, pm: true},
+      {p: 6,  notas: ['E2','B2','E3'],  dur: 2, vol: 0.22, pm: true},
+      {p: 8,  notas: ['E2','B2','E3'],  dur: 3, vol: 0.26, pm: false},
+      {p: 12, notas: ['G2','D3','G3'],  dur: 3, vol: 0.28, pm: false},
+
+      {p: 16, notas: ['G2','D3','G3'],  dur: 2, vol: 0.26, pm: false},
+      {p: 20, notas: ['A2','E3','A3'],  dur: 2, vol: 0.27, pm: false},
+      {p: 24, notas: ['Bb2','F3','Bb3'],dur: 2, vol: 0.28, pm: false},
+      {p: 26, notas: ['B2','F#3','B3'], dur: 4, vol: 0.28, pm: false},
+
+      {p: 32, notas: ['E2','B2','E3'],  dur: 4, vol: 0.28, pm: false},
+      {p: 36, notas: ['E2','B2','E3'],  dur: 2, vol: 0.22, pm: true},
+      {p: 38, notas: ['E2','B2','E3'],  dur: 2, vol: 0.22, pm: true},
+      {p: 40, notas: ['E2','B2','E3'],  dur: 3, vol: 0.26, pm: false},
+      {p: 44, notas: ['G2','D3','G3'],  dur: 3, vol: 0.28, pm: false},
+
+      {p: 48, notas: ['D3','A3','D4'],  dur: 3, vol: 0.27, pm: false},
+      {p: 52, notas: ['Db3','Ab3','Db4'], dur: 3, vol: 0.27, pm: false},
+      {p: 56, notas: ['C3','G3','C4'],  dur: 3, vol: 0.27, pm: false},
+      {p: 60, notas: ['B2','F#3','B3'], dur: 4, vol: 0.29, pm: false}
+    ],
+    baixo: [
+      {p: 0,  nota: 'E1', dur: 4, vol: 0.36},
+      {p: 4,  nota: 'E1', dur: 2, vol: 0.30},
+      {p: 6,  nota: 'E1', dur: 2, vol: 0.30},
+      {p: 8,  nota: 'E1', dur: 3, vol: 0.34},
+      {p: 12, nota: 'G1', dur: 3, vol: 0.35},
+
+      {p: 16, nota: 'G1', dur: 2, vol: 0.34},
+      {p: 20, nota: 'A1', dur: 2, vol: 0.35},
+      {p: 24, nota: 'Bb1', dur: 2, vol: 0.36},
+      {p: 26, nota: 'B1', dur: 4, vol: 0.36},
+
+      {p: 32, nota: 'E1', dur: 4, vol: 0.36},
+      {p: 36, nota: 'E1', dur: 2, vol: 0.30},
+      {p: 38, nota: 'E1', dur: 2, vol: 0.30},
+      {p: 40, nota: 'E1', dur: 3, vol: 0.34},
+      {p: 44, nota: 'G1', dur: 3, vol: 0.35},
+
+      {p: 48, nota: 'D2',  dur: 3, vol: 0.35},
+      {p: 52, nota: 'Db2', dur: 3, vol: 0.35},
+      {p: 56, nota: 'C2',  dur: 3, vol: 0.35},
+      {p: 60, nota: 'B1',  dur: 4, vol: 0.36}
+    ],
+    solo: [
+      {p: 0,  nota: 'E4',  dur: 3, vol: 0.27},
+      {p: 4,  nota: 'G4',  dur: 2, vol: 0.27},
+      {p: 7,  nota: 'A4',  dur: 2, vol: 0.28},
+      {p: 10, nota: 'Bb4', dur: 2, vol: 0.30},
+      {p: 12, nota: 'B4',  dur: 4, vol: 0.30},
+
+      {p: 16, nota: 'D5',  dur: 2, vol: 0.28},
+      {p: 19, nota: 'B4',  dur: 2, vol: 0.28},
+      {p: 22, nota: 'G4',  dur: 2, vol: 0.27},
+      {p: 24, nota: 'E4',  dur: 4, vol: 0.29},
+
+      {p: 32, nota: 'E4',  dur: 3, vol: 0.27},
+      {p: 36, nota: 'G4',  dur: 2, vol: 0.27},
+      {p: 39, nota: 'A4',  dur: 2, vol: 0.28},
+      {p: 42, nota: 'Bb4', dur: 2, vol: 0.30},
+      {p: 44, nota: 'B4',  dur: 3, vol: 0.30},
+
+      {p: 48, nota: 'D5',  dur: 3, vol: 0.28},
+      {p: 52, nota: 'B4',  dur: 2, vol: 0.27},
+      {p: 55, nota: 'A4',  dur: 2, vol: 0.27},
+      {p: 58, nota: 'G4',  dur: 2, vol: 0.27},
+      {p: 60, nota: 'E4',  dur: 4, vol: 0.30}
+    ],
+    bateria: [
+      {p: 0, bumbo: 0.38, chimbal: 0.12, crash: 0.28}, {p: 2, chimbal: 0.10},
+      {p: 4, caixa: 0.32, chimbal: 0.12}, {p: 6, bumbo: 0.30, chimbal: 0.10},
+      {p: 8, bumbo: 0.34, chimbal: 0.12}, {p: 10, chimbal: 0.10},
+      {p: 12, caixa: 0.32, chimbalAberto: 0.15}, {p: 14, chimbal: 0.10},
+
+      {p: 16, bumbo: 0.36, chimbal: 0.12}, {p: 18, chimbal: 0.10},
+      {p: 20, caixa: 0.32, chimbal: 0.12}, {p: 22, bumbo: 0.32, chimbal: 0.10},
+      {p: 24, bumbo: 0.36, chimbal: 0.12}, {p: 26, bumbo: 0.30, chimbal: 0.10},
+      {p: 28, caixa: 0.32, chimbalAberto: 0.15}, {p: 30, chimbal: 0.10},
+
+      {p: 32, bumbo: 0.38, chimbal: 0.12, crash: 0.25}, {p: 34, chimbal: 0.10},
+      {p: 36, caixa: 0.32, chimbal: 0.12}, {p: 38, bumbo: 0.30, chimbal: 0.10},
+      {p: 40, bumbo: 0.34, chimbal: 0.12}, {p: 42, chimbal: 0.10},
+      {p: 44, caixa: 0.32, chimbalAberto: 0.15}, {p: 46, chimbal: 0.10},
+
+      {p: 48, bumbo: 0.36, chimbal: 0.12}, {p: 50, bumbo: 0.30, chimbal: 0.10},
+      {p: 52, caixa: 0.32, chimbal: 0.12}, {p: 54, bumbo: 0.32, chimbal: 0.10},
+      {p: 56, bumbo: 0.36, caixa: 0.26}, {p: 58, caixa: 0.30, chimbal: 0.10},
+      {p: 60, bumbo: 0.38, caixa: 0.34}, {p: 62, caixa: 0.34, crash: 0.28}
+    ]
+  },
+
+  // FASE 7: "Lenda do Rock: TypeHero" (Teclado Completo — Todas as Teclas!)
+  {
+    nome: 'Lenda do Rock: TypeHero',
+    sub: 'Speed Rock Heroico · Dó Maior',
+    passos: 64,
+    guitarras: [
+      {p: 0,  notas: ['C3','G3','C4'], dur: 2, vol: 0.26, pm: false},
+      {p: 2,  notas: ['C3','G3','C4'], dur: 2, vol: 0.22, pm: true},
+      {p: 4,  notas: ['C3','G3','C4'], dur: 2, vol: 0.26, pm: false},
+      {p: 6,  notas: ['C3','G3','C4'], dur: 2, vol: 0.22, pm: true},
+      {p: 8,  notas: ['C3','G3','C4'], dur: 2, vol: 0.26, pm: false},
+      {p: 10, notas: ['C3','G3','C4'], dur: 2, vol: 0.22, pm: true},
+      {p: 12, notas: ['C3','G3','C4'], dur: 3, vol: 0.26, pm: false},
+
+      {p: 16, notas: ['G2','D3','G3'], dur: 2, vol: 0.26, pm: false},
+      {p: 18, notas: ['G2','D3','G3'], dur: 2, vol: 0.22, pm: true},
+      {p: 20, notas: ['G2','D3','G3'], dur: 2, vol: 0.26, pm: false},
+      {p: 22, notas: ['G2','D3','G3'], dur: 2, vol: 0.22, pm: true},
+      {p: 24, notas: ['G2','D3','G3'], dur: 2, vol: 0.26, pm: false},
+      {p: 26, notas: ['G2','D3','G3'], dur: 2, vol: 0.22, pm: true},
+      {p: 28, notas: ['G2','D3','G3'], dur: 3, vol: 0.26, pm: false},
+
+      {p: 32, notas: ['A2','E3','A3'], dur: 2, vol: 0.26, pm: false},
+      {p: 34, notas: ['A2','E3','A3'], dur: 2, vol: 0.22, pm: true},
+      {p: 36, notas: ['A2','E3','A3'], dur: 2, vol: 0.26, pm: false},
+      {p: 38, notas: ['A2','E3','A3'], dur: 2, vol: 0.22, pm: true},
+      {p: 40, notas: ['A2','E3','A3'], dur: 2, vol: 0.26, pm: false},
+      {p: 42, notas: ['A2','E3','A3'], dur: 2, vol: 0.22, pm: true},
+      {p: 44, notas: ['A2','E3','A3'], dur: 3, vol: 0.26, pm: false},
+
+      {p: 48, notas: ['F2','C3','F3'], dur: 2, vol: 0.26, pm: false},
+      {p: 50, notas: ['F2','C3','F3'], dur: 2, vol: 0.22, pm: true},
+      {p: 52, notas: ['F2','C3','F3'], dur: 2, vol: 0.26, pm: false},
+      {p: 54, notas: ['F2','C3','F3'], dur: 2, vol: 0.22, pm: true},
+      {p: 56, notas: ['G2','D3','G3'], dur: 2, vol: 0.28, pm: false},
+      {p: 58, notas: ['G2','D3','G3'], dur: 2, vol: 0.28, pm: false},
+      {p: 60, notas: ['G2','D3','G3'], dur: 4, vol: 0.30, pm: false}
+    ],
+    baixo: [
+      {p: 0,  nota: 'C2', dur: 2, vol: 0.34}, {p: 2,  nota: 'C2', dur: 2, vol: 0.30},
+      {p: 4,  nota: 'C2', dur: 2, vol: 0.32}, {p: 6,  nota: 'C2', dur: 2, vol: 0.30},
+      {p: 8,  nota: 'C2', dur: 2, vol: 0.34}, {p: 10, nota: 'C2', dur: 2, vol: 0.30},
+      {p: 12, nota: 'C2', dur: 2, vol: 0.32}, {p: 14, nota: 'C2', dur: 2, vol: 0.30},
+
+      {p: 16, nota: 'G1', dur: 2, vol: 0.34}, {p: 18, nota: 'G1', dur: 2, vol: 0.30},
+      {p: 20, nota: 'G1', dur: 2, vol: 0.32}, {p: 22, nota: 'G1', dur: 2, vol: 0.30},
+      {p: 24, nota: 'G1', dur: 2, vol: 0.34}, {p: 26, nota: 'G1', dur: 2, vol: 0.30},
+      {p: 28, nota: 'G1', dur: 2, vol: 0.32}, {p: 30, nota: 'G1', dur: 2, vol: 0.30},
+
+      {p: 32, nota: 'A1', dur: 2, vol: 0.34}, {p: 34, nota: 'A1', dur: 2, vol: 0.30},
+      {p: 36, nota: 'A1', dur: 2, vol: 0.32}, {p: 38, nota: 'A1', dur: 2, vol: 0.30},
+      {p: 40, nota: 'A1', dur: 2, vol: 0.34}, {p: 42, nota: 'A1', dur: 2, vol: 0.30},
+      {p: 44, nota: 'A1', dur: 2, vol: 0.32}, {p: 46, nota: 'A1', dur: 2, vol: 0.30},
+
+      {p: 48, nota: 'F1', dur: 2, vol: 0.34}, {p: 50, nota: 'F1', dur: 2, vol: 0.30},
+      {p: 52, nota: 'F1', dur: 2, vol: 0.32}, {p: 54, nota: 'F1', dur: 2, vol: 0.30},
+      {p: 56, nota: 'G1', dur: 2, vol: 0.35}, {p: 58, nota: 'G1', dur: 2, vol: 0.32},
+      {p: 60, nota: 'G1', dur: 2, vol: 0.35}, {p: 62, nota: 'G1', dur: 2, vol: 0.32}
+    ],
+    solo: [
+      {p: 0,  nota: 'C5', dur: 2, vol: 0.28},
+      {p: 2,  nota: 'E5', dur: 2, vol: 0.28},
+      {p: 4,  nota: 'G5', dur: 2, vol: 0.30},
+      {p: 6,  nota: 'C6', dur: 3, vol: 0.32},
+      {p: 10, nota: 'B5', dur: 2, vol: 0.28},
+      {p: 12, nota: 'G5', dur: 2, vol: 0.28},
+      {p: 14, nota: 'E5', dur: 2, vol: 0.28},
+
+      {p: 16, nota: 'D5', dur: 2, vol: 0.28},
+      {p: 18, nota: 'G5', dur: 2, vol: 0.28},
+      {p: 20, nota: 'B5', dur: 2, vol: 0.30},
+      {p: 22, nota: 'D6', dur: 3, vol: 0.32},
+      {p: 26, nota: 'C6', dur: 2, vol: 0.28},
+      {p: 28, nota: 'B5', dur: 2, vol: 0.28},
+      {p: 30, nota: 'G5', dur: 2, vol: 0.28},
+
+      {p: 32, nota: 'A5', dur: 2, vol: 0.30},
+      {p: 34, nota: 'C6', dur: 2, vol: 0.30},
+      {p: 36, nota: 'E6', dur: 3, vol: 0.34},
+      {p: 40, nota: 'D6', dur: 2, vol: 0.30},
+      {p: 42, nota: 'C6', dur: 2, vol: 0.30},
+      {p: 44, nota: 'A5', dur: 3, vol: 0.30},
+
+      {p: 48, nota: 'F5', dur: 2, vol: 0.28},
+      {p: 50, nota: 'A5', dur: 2, vol: 0.30},
+      {p: 52, nota: 'C6', dur: 2, vol: 0.30},
+      {p: 54, nota: 'D6', dur: 2, vol: 0.32},
+      {p: 56, nota: 'G5', dur: 2, vol: 0.30},
+      {p: 58, nota: 'B5', dur: 2, vol: 0.32},
+      {p: 60, nota: 'C6', dur: 4, vol: 0.35}
+    ],
+    bateria: [
+      {p: 0, bumbo: 0.40, chimbal: 0.12, crash: 0.28}, {p: 2, bumbo: 0.30, chimbal: 0.10},
+      {p: 4, caixa: 0.35, chimbal: 0.12}, {p: 6, bumbo: 0.32, chimbal: 0.10},
+      {p: 8, bumbo: 0.36, chimbal: 0.12}, {p: 10, bumbo: 0.30, chimbal: 0.10},
+      {p: 12, caixa: 0.35, chimbal: 0.12}, {p: 14, bumbo: 0.32, chimbalAberto: 0.16},
+
+      {p: 16, bumbo: 0.40, chimbal: 0.12}, {p: 18, bumbo: 0.30, chimbal: 0.10},
+      {p: 20, caixa: 0.35, chimbal: 0.12}, {p: 22, bumbo: 0.32, chimbal: 0.10},
+      {p: 24, bumbo: 0.36, chimbal: 0.12}, {p: 26, bumbo: 0.30, chimbal: 0.10},
+      {p: 28, caixa: 0.35, chimbal: 0.12}, {p: 30, bumbo: 0.32, chimbalAberto: 0.16},
+
+      {p: 32, bumbo: 0.40, chimbal: 0.12, crash: 0.26}, {p: 34, bumbo: 0.30, chimbal: 0.10},
+      {p: 36, caixa: 0.35, chimbal: 0.12}, {p: 38, bumbo: 0.32, chimbal: 0.10},
+      {p: 40, bumbo: 0.36, chimbal: 0.12}, {p: 42, bumbo: 0.30, chimbal: 0.10},
+      {p: 44, caixa: 0.35, chimbal: 0.12}, {p: 46, bumbo: 0.32, chimbalAberto: 0.16},
+
+      {p: 48, bumbo: 0.40, chimbal: 0.12}, {p: 50, bumbo: 0.32, chimbal: 0.10},
+      {p: 52, caixa: 0.35, chimbal: 0.12}, {p: 54, bumbo: 0.34, chimbal: 0.10},
+      {p: 56, bumbo: 0.36, caixa: 0.28}, {p: 58, caixa: 0.32, chimbal: 0.12},
+      {p: 60, bumbo: 0.40, caixa: 0.36}, {p: 62, caixa: 0.36, crash: 0.30}
+    ]
+  }
+];
+
+// Otimização O(1): Mapeamento rápido de eventos por passo
+MUSICAS_FASES.forEach(m => {
+  m.guitarraMap = {};
+  m.guitarras.forEach(g => { m.guitarraMap[g.p] = g; });
+  m.baixoMap = {};
+  m.baixo.forEach(b => { m.baixoMap[b.p] = b; });
+  m.soloMap = {};
+  m.solo.forEach(s => { m.soloMap[s.p] = s; });
+  m.bateriaMap = {};
+  m.bateria.forEach(bat => { m.bateriaMap[bat.p] = bat; });
+});
+
+/* ==================== SINTETIZADORES ROCK COM DRIVE VALVULADO ==================== */
+function synthGuitarraPowerChord(freqs, dur, vol, quando, palmMute) {
+  if (!AC || mudo || !freqs || !freqs.length) return;
+  const t0 = Math.max(AC.currentTime, quando);
+  const durEfetiva = palmMute ? Math.min(dur, 0.11) : dur;
+  const vCada = ((vol || 0.20) / Math.sqrt(freqs.length)) * 0.95;
+
+  freqs.forEach(freq => {
+    if (!freq || freq <= 0) return;
+    // Osciladores duplos desafinados para peso e crunch de guitarra
+    [-4, 4].forEach(detune => {
+      const osc = AC.createOscillator();
+      const gain = AC.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, t0);
+      osc.detune.setValueAtTime(detune, t0);
+
+      const attack = 0.006;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(vCada, t0 + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + durEfetiva);
+
+      osc.connect(gain);
+      gain.connect(guitarBus || musicGain || master);
+
+      osc.start(t0);
+      osc.stop(t0 + durEfetiva + 0.02);
+    });
+  });
+}
+
+function synthGuitarraSolo(freq, dur, vol, quando, bendPara) {
+  if (!AC || mudo || !freq || freq <= 0) return;
+  const t0 = Math.max(AC.currentTime, quando);
+  const osc = AC.createOscillator();
+  const gain = AC.createGain();
+
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(freq, t0);
+  if (bendPara && bendPara > 0) {
+    osc.frequency.setValueAtTime(freq, t0 + dur * 0.25);
+    osc.frequency.linearRampToValueAtTime(bendPara, t0 + dur * 0.85);
+  }
+
+  // Vibrato de guitarra elétrica
+  const lfo = AC.createOscillator();
+  const lfoGain = AC.createGain();
+  lfo.frequency.setValueAtTime(5.8, t0);
+  lfoGain.gain.setValueAtTime(0, t0);
+  lfoGain.gain.setValueAtTime(0, t0 + 0.06);
+  lfoGain.gain.linearRampToValueAtTime(9, t0 + Math.min(0.25, dur * 0.5));
+  lfo.connect(osc.detune);
+  lfo.start(t0);
+  lfo.stop(t0 + dur + 0.03);
+
+  const attack = 0.006;
+  const v = vol || 0.26;
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(v, t0 + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+  osc.connect(gain);
+  gain.connect(guitarBus || musicGain || master);
+
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.03);
+}
+
+function synthBaixoRock(freq, dur, vol, quando, slap) {
+  if (!AC || mudo || !freq || freq <= 0) return;
+  const t0 = Math.max(AC.currentTime, quando);
+
+  const oscSaw = AC.createOscillator();
+  const gainSaw = AC.createGain();
+  oscSaw.type = 'sawtooth';
+  oscSaw.frequency.setValueAtTime(freq, t0);
+
+  const oscSub = AC.createOscillator();
+  const gainSub = AC.createGain();
+  oscSub.type = 'sine';
+  oscSub.frequency.setValueAtTime(freq, t0);
+
+  const attack = 0.005;
+  const v = vol || 0.32;
+
+  gainSaw.gain.setValueAtTime(0.0001, t0);
+  gainSaw.gain.linearRampToValueAtTime(v * (slap ? 1.25 : 0.85), t0 + attack);
+  gainSaw.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+  gainSub.gain.setValueAtTime(0.0001, t0);
+  gainSub.gain.linearRampToValueAtTime(v * 0.9, t0 + attack);
+  gainSub.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+  oscSaw.connect(gainSaw);
+  gainSaw.connect(bassBus || musicGain || master);
+
+  oscSub.connect(gainSub);
+  gainSub.connect(bassBus || musicGain || master);
+
+  oscSaw.start(t0); oscSaw.stop(t0 + dur + 0.03);
+  oscSub.start(t0); oscSub.stop(t0 + dur + 0.03);
+}
+
+function synthBumboRock(quando, vol) {
+  if (!AC || mudo) return;
+  const t0 = Math.max(AC.currentTime, quando);
+  const osc = AC.createOscillator();
+  const gain = AC.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(175, t0);
+  osc.frequency.exponentialRampToValueAtTime(40, t0 + 0.09);
+
+  const v = vol || 0.36;
+  gain.gain.setValueAtTime(v, t0);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+
+  osc.connect(gain);
+  gain.connect(drumBus || musicGain || master);
+  osc.start(t0);
+  osc.stop(t0 + 0.13);
+}
+
+function synthCaixaRock(quando, vol) {
+  if (!AC || mudo) return;
+  const t0 = Math.max(AC.currentTime, quando);
+  const v = vol || 0.30;
+
+  const osc = AC.createOscillator();
+  const oGain = AC.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(220, t0);
+  osc.frequency.exponentialRampToValueAtTime(85, t0 + 0.08);
+  oGain.gain.setValueAtTime(v * 0.8, t0);
+  oGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+  osc.connect(oGain);
+  oGain.connect(drumBus || musicGain || master);
+  osc.start(t0);
+  osc.stop(t0 + 0.10);
+
+  if (ruidoBuf) {
+    const src = AC.createBufferSource();
+    src.buffer = ruidoBuf;
+    const filter = AC.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(2200, t0);
+    filter.Q.setValueAtTime(1.4, t0);
+
+    const rGain = AC.createGain();
+    rGain.gain.setValueAtTime(v * 1.1, t0);
+    rGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15);
+
+    src.connect(filter);
+    filter.connect(rGain);
+    rGain.connect(drumBus || musicGain || master);
+    src.start(t0);
+    src.stop(t0 + 0.16);
+  }
+}
+
+function synthChimbalRock(quando, vol, aberto) {
+  if (!AC || mudo || !ruidoBuf) return;
+  const t0 = Math.max(AC.currentTime, quando);
+  const dur = aberto ? 0.16 : 0.04;
+  const src = AC.createBufferSource();
+  src.buffer = ruidoBuf;
+
+  const filter = AC.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.setValueAtTime(7500, t0);
+
+  const gain = AC.createGain();
+  gain.gain.setValueAtTime((vol || 0.13) * (aberto ? 1.25 : 0.9), t0);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(drumBus || musicGain || master);
+
+  src.start(t0);
+  src.stop(t0 + dur + 0.02);
+}
+
+function synthPratoCrash(quando, vol) {
+  if (!AC || mudo || !ruidoBuf) return;
+  const t0 = Math.max(AC.currentTime, quando);
+  const dur = 0.55;
+  const src = AC.createBufferSource();
+  src.buffer = ruidoBuf;
+
+  const filter = AC.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(5500, t0);
+  filter.Q.setValueAtTime(0.8, t0);
+
+  const gain = AC.createGain();
+  gain.gain.setValueAtTime((vol || 0.22), t0);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(drumBus || musicGain || master);
+
+  src.start(t0);
+  src.stop(t0 + dur + 0.03);
+}
+
+/* ==================== EFEITOS SONOROS (SFX) ==================== */
 function tom(freq, dur, tipo, vol, quando, slidePara) {
   if (!AC || mudo) return;
   const t0 = quando !== undefined ? quando : AC.currentTime;
@@ -1339,42 +2414,107 @@ function tom(freq, dur, tipo, vol, quando, slidePara) {
   if (slidePara) o.frequency.exponentialRampToValueAtTime(Math.max(20, slidePara), t0 + dur);
   g.gain.setValueAtTime(vol || 0.18, t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g); g.connect(master);
-  o.start(t0); o.stop(t0 + dur + 0.02);
+  o.connect(g);
+  g.connect(sfxGain || master);
+  o.start(t0);
+  o.stop(t0 + dur + 0.02);
 }
+
 function sfxAcerto() {
   const f = 520 + Math.min(4, Math.floor(G.combo / 8)) * 80;
-  tom(f, 0.12, 'sine', 0.2); tom(f * 1.5, 0.08, 'sine', 0.12);
+  tom(f, 0.12, 'sine', 0.22);
+  tom(f * 1.5, 0.08, 'sine', 0.14);
 }
-function sfxErro()    { tom(180, 0.18, 'sine', 0.15, undefined, 110); }
-function sfxErrada()  { tom(220, 0.08, 'sine', 0.12); }
-function sfxBeep(i)   { tom(i === 3 ? 880 : 520, i === 3 ? 0.25 : 0.14, 'sine', 0.2); }
+function sfxErro()    { tom(180, 0.18, 'sine', 0.16, undefined, 110); }
+function sfxErrada()  { tom(220, 0.08, 'sine', 0.14); }
+function sfxBeep(i)   { tom(i === 3 ? 880 : 520, i === 3 ? 0.25 : 0.14, 'sine', 0.22); }
 function sfxCompleto(){ [523, 659, 784, 1047].forEach((f, i) => tom(f, 0.25, 'sine', 0.22, AC ? AC.currentTime + i * 0.14 : 0)); }
 function sfxGameOver(){ tom(380, 0.6, 'sine', 0.18, undefined, 80); }
 function sfxUI()      { tom(640, 0.06, 'sine', 0.12); }
 
-const beat = {ativo:false, passo:0, inicioCtx:0};
-function iniciarBeat() {
-  if (!AC || TESTE) return;
-  beat.ativo = true; beat.passo = 0; beat.inicioCtx = AC.currentTime + 0.05;
+/* ==================== AGENDADOR DA MÚSICA EM TEMPO REAL ==================== */
+const musica = {
+  ativo: false,
+  faseIdx: 0,
+  passo: 0,
+  inicioCtx: 0
+};
+
+function atualizarIndicadorMusica() {
+  const faseIdx = G.cfg ? G.cfg.faseIdx : 0;
+  const mTrack = MUSICAS_FASES[faseIdx] || MUSICAS_FASES[0];
+  const elBadge = $('hud-musica-nome');
+  if (elBadge && mTrack) {
+    elBadge.textContent = '⚡ ' + mTrack.nome;
+    elBadge.title = mTrack.nome + ' (' + mTrack.sub + ')';
+  }
 }
-function pararBeat() { beat.ativo = false; }
-function agendarBeat() {
-  if (!beat.ativo || !AC || !G.cfg) return;
+
+function iniciarMusica(faseIdx) {
+  if (!AC || TESTE) return;
+  pararMusica();
+  musica.ativo = true;
+  musica.faseIdx = (faseIdx >= 0 && faseIdx < MUSICAS_FASES.length) ? faseIdx : 0;
+  musica.passo = 0;
+  musica.inicioCtx = AC.currentTime + 0.05;
+  atualizarIndicadorMusica();
+}
+
+function pararMusica() {
+  musica.ativo = false;
+}
+
+function agendarMusica() {
+  if (!musica.ativo || !AC || !G.cfg) return;
+  const track = MUSICAS_FASES[musica.faseIdx] || MUSICAS_FASES[0];
   const bpm = G.cfg.bpm * (configAcess.modoFacil ? (configAcess.velocidade === 'muito_calmo' ? 0.75 : 0.88) : 1);
-  const passoDur = 60 / bpm / 2;
-  const horizonte = AC.currentTime + 0.12;
+  const passoDur = (60 / bpm) / 4; // 16 semicolcheias por compasso 4/4
+  const horizonte = AC.currentTime + 0.15; // 150ms lookahead
+
   if (mudo) {
-    beat.passo = Math.max(beat.passo, Math.floor((horizonte - beat.inicioCtx) / passoDur));
+    musica.passo = Math.max(musica.passo, Math.floor((horizonte - musica.inicioCtx) / passoDur));
     return;
   }
-  while (beat.inicioCtx + beat.passo * passoDur < horizonte) {
-    const t = beat.inicioCtx + beat.passo * passoDur;
-    if (beat.passo % 2 === 0) tom(130, 0.14, 'sine', 0.22, t, 40);
-    beat.passo++;
+
+  while (musica.inicioCtx + musica.passo * passoDur < horizonte) {
+    const t = musica.inicioCtx + musica.passo * passoDur;
+    const passoLoop = musica.passo % track.passos;
+
+    // 1. Power Chords de Guitarra Base
+    const g = track.guitarraMap[passoLoop];
+    if (g) synthGuitarraPowerChord(nFs(g.notas), g.dur * passoDur, g.vol, t, g.pm);
+
+    // 2. Linha de Baixo Rock
+    const b = track.baixoMap[passoLoop];
+    if (b) synthBaixoRock(nF(b.nota), b.dur * passoDur, b.vol, t, b.slap);
+
+    // 3. Guitarra Solo / Riff Lead
+    const s = track.soloMap[passoLoop];
+    if (s) synthGuitarraSolo(nF(s.nota), s.dur * passoDur, s.vol, t, s.bendPara ? nF(s.bendPara) : 0);
+
+    // 4. Bateria Rock
+    const bat = track.bateriaMap[passoLoop];
+    if (bat) {
+      if (bat.bumbo) synthBumboRock(t, bat.bumbo);
+      if (bat.caixa) synthCaixaRock(t, bat.caixa);
+      if (bat.chimbal) synthChimbalRock(t, bat.chimbal, false);
+      if (bat.chimbalAberto) synthChimbalRock(t, bat.chimbalAberto, true);
+      if (bat.crash) synthPratoCrash(t, bat.crash);
+    }
+
+    musica.passo++;
   }
 }
-setInterval(agendarBeat, 35);
+setInterval(agendarMusica, 25);
+
+// Compatibilidade com pontos de chamada existentes
+function iniciarBeat() {
+  if (!AC || TESTE) return;
+  iniciarMusica(G.cfg ? G.cfg.faseIdx : 0);
+}
+function pararBeat() {
+  pararMusica();
+}
 
 /* ==================== CHART ==================== */
 function gerarChart(nv) {
@@ -1517,9 +2657,10 @@ function renderMenu() {
     if (bloq) melhorTxt = CADEADO_SVG;
     else if (melhor) melhorTxt = '⭐ ' + melhor.pts + ' pts (' + melhor.acc.toFixed(0) + '%)';
     else melhorTxt = 'Disponível';
+    const mTrack = MUSICAS_FASES[faseIdx] || MUSICAS_FASES[0];
     b.innerHTML = '<span class="num">' + (faseIdx + 1) + '</span>' +
       '<span class="info"><span class="nome">' + fase.nome + '</span>' +
-      '<span class="desc">' + fase.desc + '</span></span>' +
+      '<span class="desc">' + fase.desc + ' · <span style="color:#38bdf8; font-weight:700;">🎵 ' + mTrack.nome + '</span></span></span>' +
       '<span class="melhor">' + melhorTxt + '</span>';
     b.addEventListener('click', () => {
       if (bloq) { sfxErrada(); return; }
@@ -1550,6 +2691,7 @@ function iniciarNivel(i) {
   mostrarTela('jogo');
   $('hud-nivel-nome').textContent = 'Etapa ' + (G.cfg.etapaIdx + 1) + ' · ' + G.cfg.nome;
   atualizarHUD();
+  atualizarIndicadorMusica();
   atualizarOrientacaoDedo(null);
   G.estado = 'contagem';
   rodarContagem(comecarJogo);
@@ -1580,6 +2722,10 @@ function pausar() {
   if (G.estado !== 'game') return;
   G.estado = 'pause'; G.pausadoEm = performance.now();
   pausaSel = 0; destacarPausa();
+  const mTrack = MUSICAS_FASES[G.cfg ? G.cfg.faseIdx : 0];
+  if (mTrack && $('pausa-musica-txt')) {
+    $('pausa-musica-txt').textContent = '🎵 Tocando: ' + mTrack.nome + ' (' + mTrack.sub + ')';
+  }
   mostrarOverlay('tela-pausa');
   if (AC) AC.suspend();
 }
@@ -1629,8 +2775,10 @@ function fimDeNivel() {
   $('estrelas-completo').textContent = estrelas;
   $('nota-final').textContent = notaFinal;
   $('nota-final').style.color = notaFinal === 'S' ? '#facc15' : notaFinal === 'A' ? '#4ade80' : notaFinal === 'B' ? '#38bdf8' : '#94a3b8';
+  const mTrack = MUSICAS_FASES[G.cfg ? G.cfg.faseIdx : 0];
   $('stats-completo').innerHTML =
     'Etapa <b>' + (G.cfg.etapaIdx + 1) + '</b> · Fase <b>' + (G.cfg.faseIdx + 1) + '</b> (' + G.cfg.nome + ')<br>' +
+    'Trilha Sonora: <b>🎵 ' + (mTrack ? mTrack.nome : '') + '</b><br>' +
     'Pontuação Final: <b>' + G.pontos + '</b><br>' +
     'Precisão dos Acertos: <b>' + acc.toFixed(1) + '%</b><br>' +
     'Maior Sequência de Acertos: <b>' + G.comboMax + '</b><br>' +
@@ -2035,6 +3183,11 @@ function sincronizarBotoesOpcoes() {
   $('opt-vel-muito-calmo').classList.toggle('ativo', configAcess.velocidade === 'muito_calmo');
   $('opt-vel-calmo').classList.toggle('ativo', configAcess.velocidade === 'calmo');
   $('opt-vel-normal').classList.toggle('ativo', configAcess.velocidade === 'normal');
+
+  $('opt-mus-suave').classList.toggle('ativo', configAcess.volMusica === 'suave');
+  $('opt-mus-normal').classList.toggle('ativo', configAcess.volMusica === 'normal');
+  $('opt-mus-alto').classList.toggle('ativo', configAcess.volMusica === 'alto');
+  $('opt-mus-mudo').classList.toggle('ativo', configAcess.volMusica === 'mudo');
 }
 
 $('opt-modo-facil').addEventListener('click', () => {
@@ -2053,6 +3206,11 @@ $('opt-guia-visual').addEventListener('click', () => {
 $('opt-vel-muito-calmo').addEventListener('click', () => { configAcess.velocidade = 'muito_calmo'; sincronizarBotoesOpcoes(); });
 $('opt-vel-calmo').addEventListener('click', () => { configAcess.velocidade = 'calmo'; sincronizarBotoesOpcoes(); });
 $('opt-vel-normal').addEventListener('click', () => { configAcess.velocidade = 'normal'; sincronizarBotoesOpcoes(); });
+
+$('opt-mus-suave').addEventListener('click', () => { configAcess.volMusica = 'suave'; aplicarVolumeMusicaInterno(); sincronizarBotoesOpcoes(); });
+$('opt-mus-normal').addEventListener('click', () => { configAcess.volMusica = 'normal'; aplicarVolumeMusicaInterno(); sincronizarBotoesOpcoes(); });
+$('opt-mus-alto').addEventListener('click', () => { configAcess.volMusica = 'alto'; aplicarVolumeMusicaInterno(); sincronizarBotoesOpcoes(); });
+$('opt-mus-mudo').addEventListener('click', () => { configAcess.volMusica = 'mudo'; aplicarVolumeMusicaInterno(); sincronizarBotoesOpcoes(); });
 
 $('btn-abrir-opcoes').addEventListener('click', () => {
   audioInit(); sfxUI();
